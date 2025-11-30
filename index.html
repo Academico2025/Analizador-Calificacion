@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Analizador de Calificaciones con Gemini 2.5 Flash</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f3f4fb;
+      color: #222;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+    }
+    h1 {
+      font-size: 1.9rem;
+      margin-bottom: 0.3rem;
+      color: #4a148c;
+      text-align: center;
+    }
+    h1 + p {
+      text-align: center;
+      margin-top: 0;
+      color: #555;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 18px 18px 20px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      margin-top: 18px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.2rem;
+      color: #312e81;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-top: 10px;
+      margin-bottom: 4px;
+      font-size: 0.92rem;
+    }
+    input[type="password"],
+    input[type="text"],
+    input[type="number"],
+    textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      background: #f9fafb;
+    }
+    input:focus,
+    textarea:focus {
+      border-color: #7c3aed;
+      box-shadow: 0 0 0 1px rgba(124, 58, 237, 0.18);
+      background: #ffffff;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 110px;
+    }
+    .small-help {
+      font-size: 0.8rem;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+    .flex-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .flex-row span.status {
+      font-size: 0.84rem;
+    }
+    button {
+      border-radius: 999px;
+      border: none;
+      padding: 8px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.05s ease;
+    }
+    button.primary { background: #7c3aed; color: #ffffff; }
+    button.primary:hover { background: #6d28d9; }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button.secondary:hover { background: #d1d5db; }
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
+      transform: none !important;
+    }
+    button:not(:disabled):active { transform: translateY(1px); }
+    .rangos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .rango-box {
+      border-radius: 10px;
+      padding: 10px 11px;
+      background: #f5f3ff;
+      border: 1px solid #e0e7ff;
+      font-size: 0.88rem;
+    }
+    .rango-box strong {
+      display: block;
+      margin-bottom: 2px;
+      color: #4338ca;
+    }
+    .rango-inputs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .rango-inputs input {
+      width: 70px;
+      text-align: center;
+    }
+    .upload-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .upload-row input[type="file"] { padding: 4px; }
+    #fileStatus { font-size: 0.8rem; }
+    #analysisOutput {
+      margin-top: 8px;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+    #analysisOutput p { margin: 0 0 6px; }
+    #analysisOutput ul { margin: 4px 0 8px 18px; }
+    #analysisOutput h3 {
+      margin: 0 0 10px;
+      font-size: 1.1rem;
+      color: #4b0082;
+    }
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .footer-note {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: #6b7280;
+      text-align: center;
+    }
+    @media (max-width: 640px) {
+      .container { padding: 18px 10px 32px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Analizador de calificaciones con IA</h1>
+    <p>Usa Gemini 2.5 Flash para calificar, retroalimentar y ubicar el desempeño (BAJO, BÁSICO, ALTO, SUPERIOR).</p>
+
+    <!-- 1. API KEY -->
+    <section class="card">
+      <h2>1. Configura tu clave de API</h2>
+      <label for="apiKey">Clave de API de Google AI Studio</label>
+      <input type="password" id="apiKey" placeholder="Ej: AIzaSy..." />
+      <div class="flex-row">
+        <button type="button" class="secondary" onclick="testApiKey()">Probar conexión</button>
+        <span id="connectionStatus" class="status">Estado: Sin probar</span>
+      </div>
+      <p class="small-help">
+        Tu clave solo se usa desde este navegador directamente con Google. No se envía a ningún servidor propio.
+      </p>
+    </section>
+
+    <!-- 2. RANGOS DESEMPEÑO -->
+    <section class="card">
+      <h2>2. Ajusta la escala de desempeño (0–100 puntos)</h2>
+      <p class="small-help">
+        Define libremente los rangos numéricos (0–100) para cada nivel de desempeño. Solo se comprobará que no se solapen
+        y que sigan el orden BAJO → BÁSICO → ALTO → SUPERIOR.
+      </p>
+
+      <div class="rangos-grid">
+        <div class="rango-box" style="background:#fef2f2;border-color:#fecaca;">
+          <strong>BAJO</strong>
+          <span>De 0 hasta:</span>
+          <div class="rango-inputs">
+            <span>0 –</span>
+            <input type="number" id="bajoMax" value="49" min="0" max="100" />
+          </div>
+          <div class="small-help">Modifícalo según tu escala.</div>
+        </div>
+
+        <div class="rango-box" style="background:#fffbeb;border-color:#fde68a;">
+          <strong>BÁSICO</strong>
+          <span>De:</span>
+          <div class="rango-inputs">
+            <input type="number" id="basicoMin" value="50" min="0" max="100" />
+            <span>–</span>
+            <input type="number" id="basicoMax" value="69" min="0" max="100" />
+          </div>
+          <div class="small-help">Modifícalo según tu escala.</div>
+        </div>
+
+        <div class="rango-box" style="background:#ecfdf5;border-color:#bbf7d0;">
+          <strong>ALTO</strong>
+          <span>De:</span>
+          <div class="rango-inputs">
+            <input type="number" id="altoMin" value="70" min="0" max="100" />
+            <span>–</span>
+            <input type="number" id="altoMax" value="89" min="0" max="100" />
+          </div>
+          <div class="small-help">Modifícalo según tu escala.</div>
+        </div>
+
+        <div class="rango-box" style="background:#eef2ff;border-color:#c7d2fe;">
+          <strong>SUPERIOR</strong>
+          <span>Desde:</span>
+          <div class="rango-inputs">
+            <input type="number" id="superiorMin" value="90" min="0" max="100" />
+            <span>– 100</span>
+          </div>
+          <div class="small-help">Modifícalo según tu escala.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. INFORMACIÓN DE LA EVALUACIÓN -->
+    <section class="card">
+      <h2>3. Información de la evaluación</h2>
+
+      <label for="contextTopic">Tema, enunciado o instrucciones de la actividad</label>
+      <textarea id="contextTopic" placeholder="Describe brevemente qué se estaba evaluando, competencias, criterios, etc."></textarea>
+
+      <label for="studentResponse">Respuesta del estudiante (texto)</label>
+      <textarea id="studentResponse" placeholder="Pega aquí la respuesta del estudiante. Si es manuscrita o PDF, puedes subir el archivo en el siguiente campo."></textarea>
+
+      <label>O sube una imagen/PDF de la respuesta</label>
+      <div class="upload-row">
+        <input
+          type="file"
+          id="fileInput"
+          accept=".jpg,.jpeg,.png,.pdf"
+          onchange="handleFileUpload()"
+        />
+        <span id="fileStatus" class="small-help"></span>
+      </div>
+      <p class="small-help">
+        Formatos soportados: JPG, PNG y PDF (máximo 10&nbsp;MB).
+      </p>
+    </section>
+
+    <!-- 4. ACCIONES -->
+    <section class="card">
+      <h2>4. Generar análisis, calificación y retroalimentación</h2>
+      <div class="actions-row">
+        <button
+          type="button"
+          id="analyzeBtn"
+          class="primary"
+          onclick="iniciarAnalisis()"
+        >
+          Analizar y Calificar
+        </button>
+        <button type="button" class="secondary" onclick="exportarPDF()">
+          Exportar informe a PDF
+        </button>
+        <button type="button" class="secondary" onclick="reiniciarFormulario()">
+          Limpiar formulario
+        </button>
+      </div>
+
+      <div id="analysisOutput">
+        <p style="text-align:center;color:#777;">
+          El análisis completo con calificación aparecerá aquí.
+        </p>
+      </div>
+
+      <p class="footer-note">
+        La calificación sugerida por la IA es un apoyo para agilizar la evaluación. La decisión final
+        siempre corresponde al docente.
+      </p>
+    </section>
+  </div>
+
+  <!-- jsPDF para exportar a PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- LÓGICA PRINCIPAL -->
+  <script>
+    const API_URL =
+      "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent";
+    let isConnected = false;
+    let fileBase64 = null;
+    let fileMimeType = null;
+
+    function updateStatus(message, color = "#666") {
+      const el = document.getElementById("connectionStatus");
+      if (!el) return;
+      el.textContent = "Estado: " + message;
+      el.style.color = color;
+    }
+
+    function updateFileStatus(message, color = "#1e8449") {
+      const el = document.getElementById("fileStatus");
+      if (!el) return;
+      el.textContent = message;
+      el.style.color = color;
+    }
+
+    function setLoading(loading) {
+      const button = document.getElementById("analyzeBtn");
+      const output = document.getElementById("analysisOutput");
+      if (button) {
+        button.disabled = loading;
+        button.textContent = loading
+          ? "Analizando y calificando..."
+          : "Analizar y Calificar";
+      }
+      if (loading && output) {
+        output.innerHTML =
+          '<p style="text-align:center;color:#8e44ad;"><strong>Procesando con Gemini 2.5 Flash...</strong></p>';
+      }
+    }
+
+    async function testApiKey() {
+      const key = document.getElementById("apiKey").value.trim();
+      if (!key) {
+        updateStatus("Ingresa la clave de API", "red");
+        return;
+      }
+      updateStatus("Probando...", "blue");
+      try {
+        const res = await fetch(API_URL + "?key=" + key, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: "OK" }] }],
+            generationConfig: { maxOutputTokens: 3, temperature: 0 },
+          }),
+        });
+        if (res.ok) {
+          updateStatus("¡Conexión exitosa!", "#1e8449");
+          isConnected = true;
+        } else {
+          const e = await res.json().catch(() => ({}));
+          updateStatus(e.error?.message || "Error " + res.status, "red");
+        }
+      } catch (err) {
+        updateStatus("Error de red", "red");
+      }
+    }
+
+    function handleFileUpload() {
+      const fileInput = document.getElementById("fileInput");
+      const file = fileInput?.files?.[0];
+      fileBase64 = null;
+      fileMimeType = null;
+      if (!file) return;
+
+      const allowed = ["image/jpeg", "image/png", "application/pdf"];
+      if (!allowed.includes(file.type)) {
+        updateFileStatus("Solo se permiten JPG, PNG o PDF", "red");
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        updateFileStatus("El archivo supera los 10 MB", "orange");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        fileBase64 = e.target.result.split(",")[1];
+        fileMimeType = file.type;
+        updateFileStatus(
+          `Archivo listo: ${file.name} (${(file.size / 1024 / 1024).toFixed(
+            1
+          )} MB)`,
+          "#1e8449"
+        );
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function reiniciarFormulario() {
+      const topic = document.getElementById("contextTopic");
+      const response = document.getElementById("studentResponse");
+      const fileInput = document.getElementById("fileInput");
+      const fileStatus = document.getElementById("fileStatus");
+      const output = document.getElementById("analysisOutput");
+
+      if (topic) topic.value = "";
+      if (response) response.value = "";
+      if (fileInput) fileInput.value = "";
+      if (fileStatus) fileStatus.textContent = "";
+      if (output) {
+        output.innerHTML =
+          '<p style="text-align:center;color:#777;">El análisis completo con calificación aparecerá aquí.</p>';
+      }
+      fileBase64 = null;
+      fileMimeType = null;
+    }
+
+    // Exportar PDF con salto de página manual
+    function exportarPDF() {
+      const contenedor = document.getElementById("analysisOutput");
+      if (!contenedor || !contenedor.innerText.trim()) {
+        alert("No hay ningún análisis para exportar. Primero genera la calificación.");
+        return;
+      }
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert(
+          "No se pudo cargar la librería para exportar a PDF.\n" +
+          "Revisa tu conexión a internet y que el navegador permita cargar el script de jsPDF."
+        );
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF("p", "mm", "a4");
+
+      const titulo =
+        document.querySelector("#analysisOutput h3")?.innerText ||
+        "Análisis y Calificación";
+      const contenido = contenedor.innerText || "";
+
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginLeft = 15;
+      const marginRight = 15;
+      const marginTop = 20;
+      const marginBottom = 15;
+      const usableWidth = pageWidth - marginLeft - marginRight;
+      const lineHeight = 6; // alto de cada línea (mm)
+
+      // Encabezado en la primera página
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(16);
+      doc.text(titulo, pageWidth / 2, marginTop, { align: "center" });
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text(
+        "Generado con Gemini 2.5 Flash – " +
+          new Date().toLocaleString("es-ES"),
+        pageWidth / 2,
+        marginTop + 8,
+        { align: "center" }
+      );
+
+      doc.setTextColor(0);
+      doc.setFontSize(11);
+
+      const lineas = doc.splitTextToSize(contenido, usableWidth);
+      let y = marginTop + 20;
+
+      lineas.forEach((line) => {
+        if (y > pageHeight - marginBottom) {
+          doc.addPage();
+          y = marginTop; // nuevo inicio de texto en la siguiente página
+        }
+        doc.text(line, marginLeft, y);
+        y += lineHeight;
+      });
+
+      doc.save(
+        `Calificacion_${titulo.replace(/[^a-z0-9]/gi, "_")}_${new Date()
+          .toISOString()
+          .slice(0, 10)}.pdf`
+      );
+    }
+
+    // ------- VALIDACIÓN DE RANGOS -------
+    function leerYValidarRangos() {
+      const bajoMax = parseInt(
+        document.getElementById("bajoMax").value,
+        10
+      );
+      const basicoMin = parseInt(
+        document.getElementById("basicoMin").value,
+        10
+      );
+      const basicoMax = parseInt(
+        document.getElementById("basicoMax").value,
+        10
+      );
+      const altoMin = parseInt(
+        document.getElementById("altoMin").value,
+        10
+      );
+      const altoMax = parseInt(
+        document.getElementById("altoMax").value,
+        10
+      );
+      const superiorMin = parseInt(
+        document.getElementById("superiorMin").value,
+        10
+      );
+
+      const errores = [];
+
+      if (
+        [bajoMax, basicoMin, basicoMax, altoMin, altoMax, superiorMin].some(
+          (n) => Number.isNaN(n)
+        )
+      ) {
+        errores.push("Todos los rangos deben tener un valor numérico.");
+      }
+      if (bajoMax < 0 || superiorMin > 100) {
+        errores.push("Los rangos deben estar entre 0 y 100 puntos.");
+      }
+      if (!(0 <= bajoMax && bajoMax < basicoMin)) {
+        errores.push(
+          "BAJO debe ir de 0 hasta un valor menor que el inicio de BÁSICO."
+        );
+      }
+      if (!(basicoMin <= basicoMax && basicoMax < altoMin)) {
+        errores.push(
+          "BÁSICO debe estar después de BAJO y antes de ALTO, sin solaparse."
+        );
+      }
+      if (!(altoMin <= altoMax && altoMax < superiorMin)) {
+        errores.push(
+          "ALTO debe estar después de BÁSICO y antes de SUPERIOR, sin solaparse."
+        );
+      }
+      if (!(superiorMin <= 100)) {
+        errores.push(
+          "SUPERIOR debe iniciar en un valor menor o igual a 100."
+        );
+      }
+
+      if (errores.length) {
+        const msg =
+          "<strong>Revisa los rangos de calificación:</strong><ul><li>" +
+          errores.join("</li><li>") +
+          "</li></ul>";
+        document.getElementById("analysisOutput").innerHTML =
+          '<p style="color:red;">' + msg + "</p>";
+        return null;
+      }
+
+      return {
+        bajoMax,
+        basicoMin,
+        basicoMax,
+        altoMin,
+        altoMax,
+        superiorMin,
+      };
+    }
+
+    // ------- MINI MARKDOWN → HTML -------
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function markdownToHtml(md) {
+      if (!md) return "";
+      let html = escapeHtml(md);
+
+      // **negritas** y *cursivas*
+      html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      html = html.replace(/\*(.+?)\*/g, "<em>$1</em>");
+
+      // Listas con guiones
+      const bloques = html.split(/\n{2,}/);
+      const procesados = bloques.map((b) => {
+        const lineas = b.split(/\n/);
+        const esLista = lineas.every(
+          (l) => l.trim().startsWith("- ") || l.trim() === ""
+        );
+        if (esLista) {
+          const items = lineas
+            .map((l) => l.trim().replace(/^-+\s*/, ""))
+            .filter(Boolean);
+          if (!items.length) return "";
+          return "<ul><li>" + items.join("</li><li>") + "</li></ul>";
+        }
+        return "<p>" + lineas.join("<br>") + "</p>";
+      });
+
+      return procesados.join("\n");
+    }
+
+    // ------- LLAMADO PRINCIPAL A GEMINI -------
+    async function iniciarAnalisis() {
+      const apiKey = document.getElementById("apiKey").value.trim();
+      const tema = document.getElementById("contextTopic").value.trim();
+      const texto = document.getElementById("studentResponse").value.trim();
+
+      const rangos = leerYValidarRangos();
+      if (!rangos) return;
+      const { bajoMax, basicoMin, basicoMax, altoMin, altoMax, superiorMin } =
+        rangos;
+
+      if (!tema || (!texto && !fileBase64)) {
+        document.getElementById("analysisOutput").innerHTML =
+          '<p style="color:red;">Completa el tema/instrucciones y la respuesta del estudiante (texto o archivo).</p>';
+        return;
+      }
+
+      if (!apiKey) {
+        document.getElementById("analysisOutput").innerHTML =
+          '<p style="color:red;">Ingresa tu clave de API de Google AI para continuar.</p>';
+        return;
+      }
+
+      if (!isConnected) {
+        await testApiKey();
+        if (!isConnected) return;
+      }
+
+      setLoading(true);
+
+      const parts = [];
+
+      if (fileBase64) {
+        parts.push({
+          inline_data: {
+            mime_type: fileMimeType,
+            data: fileBase64,
+          },
+        });
+        if (texto) {
+          parts.push({
+            text: "\n\nTexto adicional escrito por el estudiante:\n" + texto,
+          });
+        }
+      } else {
+        parts.push({ text: "Respuesta del estudiante:\n" + texto });
+      }
+
+      const rubricaDesempeno = `
+Escala institucional de desempeño (descripción cualitativa):
+
+- SUPERIOR: Superan los logros e indicadores propuestos en los contenidos, competencias y valores institucionales; justifican sus inasistencias sin afectar el proceso de aprendizaje; cuidan de sí mismos, de los otros y de su entorno; participan activamente en actividades curriculares y extracurriculares.
+- ALTO: Alcanzan los logros propuestos en contenidos, competencias y valores institucionales; justifican sus inasistencias sin afectar el proceso; cuidan de sí mismos, de los otros y de su entorno; participan en actividades curriculares y extracurriculares.
+- BÁSICO: Alcanzan los logros mínimos propuestos; en ocasiones presentan dificultades de convivencia; algunas veces cuidan de sí mismos, de los otros y del entorno; desarrollan un mínimo de actividades curriculares requeridas.
+- BAJO: No alcanzan los logros mínimos propuestos; requieren actividades de mejoramiento; no siempre se ocupan de sí mismos, de los otros y del entorno; pueden presentar un número alto de fallas injustificadas; no desarrollan el mínimo de actividades curriculares requeridas.
+`;
+
+      const instruccion = `
+Eres profesor experto y evaluador en educación básica y media. Usa una rúbrica de 4 criterios, cada uno con máximo de 25 puntos (total 100 puntos):
+
+1. Contenido y comprensión.
+2. Precisión científica o conceptual.
+3. Coherencia y organización de las ideas.
+4. Redacción y ortografía.
+
+Además, clasifica el resultado en uno de los niveles institucionales BAJO, BÁSICO, ALTO o SUPERIOR. 
+Ten en cuenta que los rangos numéricos en escala 0–100 son:
+
+- BAJO: 0 – ${bajoMax} puntos.
+- BÁSICO: ${basicoMin} – ${basicoMax} puntos.
+- ALTO: ${altoMin} – ${altoMax} puntos.
+- SUPERIOR: ${superiorMin} – 100 puntos.
+
+Y que esta escala se relaciona con la siguiente descripción cualitativa:
+${rubricaDesempeno}
+
+Analiza la respuesta del estudiante sobre el siguiente tema/instrucciones:
+
+${tema}
+
+Devuelve exactamente este formato (español, texto plano):
+
+**Retroalimentación General**
+(Aspectos positivos y aspectos por mejorar, máximo 10 líneas)
+
+**Errores Específicos**
+- Error → Corrección
+
+**Calificación por Criterios (máx. 25 puntos cada uno)**
+• Contenido y comprensión: X/25
+• Precisión científica: X/25
+• Coherencia y organización: X/25
+• Redacción y ortografía: X/25
+
+**Puntuación Total:** XX/100 puntos
+
+**Nivel de Desempeño (BAJO / BÁSICO / ALTO / SUPERIOR)**
+
+**Justificación del nivel de desempeño**
+(Explica brevemente por qué se ubica en ese nivel, usando la escala institucional)
+
+**Versión Corregida y Mejorada**
+(Redacta una respuesta modelo completa y correcta)
+`;
+
+      parts.push({ text: instruccion });
+
+      try {
+        const response = await fetch(API_URL + "?key=" + apiKey, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts }],
+            generationConfig: {
+              temperature: 0.2,
+              topP: 0.9,
+              maxOutputTokens: 8192,
+            },
+          }),
+        });
+
+        if (!response.ok) {
+          const errBody = await response.json().catch(() => ({}));
+          throw new Error(errBody.error?.message || "Error " + response.status);
+        }
+
+        const data = await response.json();
+        const candidate = data.candidates?.[0];
+        const textParts = candidate?.content?.parts || [];
+        const rawText = textParts
+          .map((p) => (typeof p.text === "string" ? p.text : ""))
+          .join("\n")
+          .trim();
+
+        const aviso =
+          candidate?.finishReason === "MAX_TOKENS"
+            ? '<p class="small-help" style="color:#b45309;margin-bottom:8px;">⚠️ La respuesta se cortó por límite de tokens. Puedes pedirle a la IA que continúe.</p>'
+            : "";
+
+        const htmlResultado = markdownToHtml(rawText);
+
+        document.getElementById("analysisOutput").innerHTML = `
+          <h3>Informe de calificación y retroalimentación</h3>
+          ${aviso}
+          <div style="background:#f8f4ff;padding:16px;border-radius:10px;border-left:5px solid #8e44ad;">
+            ${htmlResultado}
+          </div>
+          <hr style="margin-top:14px;">
+          <p style="font-size:0.8rem;color:#555;text-align:center;margin-top:6px;">
+            Gemini 2.5 Flash • Rúbrica de 4 criterios • Escala BAJO–BÁSICO–ALTO–SUPERIOR
+          </p>
+        `;
+      } catch (err) {
+        document.getElementById("analysisOutput").innerHTML =
+          '<p style="color:red;"><strong>Error:</strong> ' +
+          err.message +
+          "</p>";
+      } finally {
+        setLoading(false);
+      }
+    }
+  </script>
+</body>
+</html>
